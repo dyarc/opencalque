@@ -42,6 +42,8 @@ export function Select(props: {
   onChange: (value: string) => void
   /** Shown on the button when the value is none of the options: what choosing does ("Add…"). */
   placeholder?: string
+  /** A small mark before what is chosen, saying what the list is for (a filter, a kind of value). */
+  lead?: ReactNode
   className?: string
   title?: string
   disabled?: boolean
@@ -156,6 +158,7 @@ export function Select(props: {
         }}
         onKeyDown={onKeyDown}
       >
+        {props.lead && <span className="select-lead">{props.lead}</span>}
         {chosen >= 0 && all[chosen].picture ? (
           <span className="select-value select-picture" title={all[chosen].label}>
             {all[chosen].picture}

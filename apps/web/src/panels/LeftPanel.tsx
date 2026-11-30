@@ -1,7 +1,7 @@
 import { searchable } from '../search'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { ChevronDown, ChevronRight, Eye, EyeOff, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
-import { childrenOf, componentPlacements, componentsOf, layersOf, pagesOf, toSVG, type Document, type Node, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
+import { ChevronDown, ChevronRight, Eye, EyeOff, Filter, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Replace, ScanEye, Trash2, Copy } from 'lucide-react'
+import { childrenOf, componentPlacements, componentsOf, isLocked, layersOf, pagesOf, toSVG, type Document, type Node, type Op, type Variant, colorsOf, colorUses } from '@opencalque/core'
 import { addPage, browseInstances, deleteEntry, deleteUnusedComponents, editModel, moveInOrder, duplicatePage, openComponent, placeIn, replaceInstances, stopBrowsing } from '../actions'
 import { EntryChoice } from '../EntryChoice'
 import { entryName, entryOf, modelEntry, modelsOf } from '../entries'
@@ -13,6 +13,7 @@ import { msg, t } from '../i18n'
 import { MoreMenu } from '../MoreMenu'
 import { editComponent, showPage } from '../navigation'
 import { setPrefs, usePrefs } from '../prefs'
+import { Select } from '../Select'
 import { apply, select, setTool, useStore } from '../store'
 import { EditableText, IconButton, labelOf, TypeIcon } from '../ui'
 import { PanelActions } from '../panelHead'
@@ -358,13 +359,25 @@ interface Line {
   depth: number
 }
 
-/** The rows of the list, topmost first: what is in the container, each opened group followed by what it holds. */
-function linesOf(doc: Document, container: string, open: ReadonlySet<string>): Line[] {
+/** What the Structure list shows: every object, or only the locked ones. */
+type ObjectFilter = 'all' | 'locked'
+
+/**
+ * The rows of the list, topmost first: what is in the container, each opened group followed by what
+ * it holds. With `matches`, the list is filtered instead: every group is looked in, however deeply,
+ * and only what matches is listed, at the depth of the groups it is in.
+ */
+function linesOf(doc: Document, container: string, open: ReadonlySet<string>, matches?: (node: Node) => boolean): Line[] {
   const lines: Line[] = []
   const walk = (parent: string, depth: number) => {
     const children = childrenOf(doc, parent)
     for (let i = children.length - 1; i >= 0; i--) {
       const node = children[i]
+      if (matches) {
+        if (matches(node)) lines.push({ node, depth })
+        if (node.type === 'group') walk(node.id, depth + 1)
+        continue
+      }
       lines.push({ node, depth })
       if (node.type === 'group' && open.has(node.id)) walk(node.id, depth + 1)
     }
@@ -380,7 +393,7 @@ function linesOf(doc: Document, container: string, open: ReadonlySet<string>): L
  * the middle of a group's row it goes inside it, above or below a row it goes next to it, in
  * whatever holds that row.
  */
-function ObjectRow({ node, depth, open, toggle, show }: { node: Node; depth: number; open: boolean; toggle: () => void; show: () => void }) {
+function ObjectRow({ node, depth, open, toggle, show, filtered, listed }: { node: Node; depth: number; open: boolean; toggle: () => void; show: () => void; filtered: boolean; listed: string[] }) {
   const doc = useStore((s) => s.doc)
   const scope = useStore((s) => s.scope)
   const selection = useStore((s) => s.selection)
@@ -389,6 +402,16 @@ function ObjectRow({ node, depth, open, toggle, show }: { node: Node; depth: num
   const layer = node.layer === undefined ? undefined : doc.layers[node.layer]
   /** The name of the locked layer it is on, if it is. */
   const layerLock = layer?.locked ? layer.name : null
+  /** The groups an only-locked row is in, under the container being edited: it is shown out of its tree. */
+  const inGroups = (() => {
+    if (!filtered || top) return ''
+    const names: string[] = []
+    for (let up = node.parent; up && up !== scope; up = doc.nodes[up]?.parent ?? null) {
+      const group = doc.nodes[up]
+      if (group) names.unshift(labelOf(doc, group))
+    }
+    return names.join(' › ')
+  })()
 
   /** Selects as a file manager does: a click picks one, Ctrl (or Cmd) adds or removes one, Shift takes everything from the last one clicked to this one. */
   const pick = (keys: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}) => {
@@ -399,8 +422,7 @@ function ObjectRow({ node, depth, open, toggle, show }: { node: Node; depth: num
       return select([node.id])
     }
     const toggling = keys.ctrlKey || keys.metaKey
-    // The rows in the order they are listed, topmost first.
-    const listed = [...childrenOf(doc, scope)].reverse().map((n) => n.id)
+    // The rows in the order they are listed, topmost first (only those shown, when the list is filtered).
     const from = anchor === null ? -1 : listed.indexOf(anchor)
     if (keys.shiftKey && from >= 0) {
       const to = listed.indexOf(node.id)
@@ -418,7 +440,8 @@ function ObjectRow({ node, depth, open, toggle, show }: { node: Node; depth: num
   const { drop, handlers } = useRowDrag(
     'objects',
     node.id,
-    true,
+    // A filtered list is not the whole stacking order: a row dragged there would go where it cannot be seen.
+    !filtered,
     () => {
       if (selected) return selection
       if (!top) return [node.id]
@@ -433,7 +456,7 @@ function ObjectRow({ node, depth, open, toggle, show }: { node: Node; depth: num
         if (!open) show()
       } else placeIn(ids, node.parent!, { id: node.id, after: at === 'above' })
     },
-    node.type === 'group',
+    !filtered && node.type === 'group',
     // A group is not dropped into what it holds.
     (ids) => {
       for (let up = node.parent; up; up = doc.nodes[up]?.parent ?? null) if (ids.includes(up)) return true
@@ -445,6 +468,7 @@ function ObjectRow({ node, depth, open, toggle, show }: { node: Node; depth: num
     <div
       className={`row${selected ? ' selected' : ''}${drop ? ` drop-${drop}` : ''}`}
       style={{ paddingLeft: 8 + depth * 14 }}
+      title={inGroups ? t('In {groups}', { groups: inGroups }) : undefined}
       onClick={(e) => pick(e)}
       onContextMenu={(e) => {
         e.preventDefault()
@@ -453,7 +477,7 @@ function ObjectRow({ node, depth, open, toggle, show }: { node: Node; depth: num
       }}
       {...handlers}
     >
-      {node.type === 'group' ? (
+      {node.type === 'group' && !filtered ? (
         <IconButton title={open ? t('Hide what is inside') : t('Show what is inside')} onClick={toggle}>
           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
         </IconButton>
@@ -490,7 +514,12 @@ export function Objects() {
   const scope = useStore((s) => s.scope)
   const selection = useStore((s) => s.selection)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
-  const lines = useMemo(() => linesOf(doc, scope, open), [doc, scope, open])
+  const [filter, setFilter] = useState<ObjectFilter>('all')
+  const filtered = filter === 'locked'
+  // A filtered list looks in every group, however deeply, and shows only what matches.
+  const lines = useMemo(() => linesOf(doc, scope, open, filtered ? (node) => isLocked(doc, node) : undefined), [doc, scope, open, filtered])
+  /** The rows whose selection a click or a range picked with Shift can change: those directly in the container. */
+  const listed = useMemo(() => lines.filter((line) => line.node.parent === scope).map((line) => line.node.id), [lines, scope])
   const latest = useRef(lines)
   latest.current = lines
   const list = useRef<HTMLDivElement>(null)
@@ -545,13 +574,37 @@ export function Objects() {
     })
   return (
     <section className="section untitled">
-      {lines.length === 0 && <p className="hint">{t('Nothing here yet. Pick a tool below the drawing and draw.')}</p>}
+      <PanelActions>
+        <Select
+          className="object-filter"
+          lead={<Filter size={12} aria-hidden />}
+          value={filter}
+          options={[
+            { value: 'all', label: t('All') },
+            { value: 'locked', label: t('Locked') },
+          ]}
+          onChange={(value) => setFilter(value === 'locked' ? 'locked' : 'all')}
+          title={t('Show every object, or only those that are locked')}
+          aria-label={t('Filter the Structure list')}
+        />
+      </PanelActions>
+      {lines.length === 0 && <p className="hint">{filtered ? t('No locked objects here.') : t('Nothing here yet. Pick a tool below the drawing and draw.')}</p>}
       <div ref={list} style={{ height: lines.length * ROW_HEIGHT, paddingTop: from * ROW_HEIGHT, boxSizing: 'border-box' }}>
         {lines.slice(from, to).map((line) => (
-          <ObjectRow key={line.node.id} node={line.node} depth={line.depth} open={open.has(line.node.id)} toggle={toggle(line.node.id)} show={() => setOpen((was) => new Set([...was, line.node.id]))} />
+          <ObjectRow
+            key={line.node.id}
+            node={line.node}
+            depth={line.depth}
+            open={open.has(line.node.id)}
+            toggle={toggle(line.node.id)}
+            show={() => setOpen((was) => new Set([...was, line.node.id]))}
+            filtered={filtered}
+            listed={listed}
+          />
         ))}
       </div>
-      {lines.length > 1 && <p className="hint">{t('Topmost first. Drag a row to change what is drawn over what, or onto a group to put it in.')}</p>}
+      {lines.length > 0 && filtered && <p className="hint">{t('Only locked objects are shown.')}</p>}
+      {lines.length > 1 && !filtered && <p className="hint">{t('Topmost first. Drag a row to change what is drawn over what, or onto a group to put it in.')}</p>}
     </section>
   )
 }

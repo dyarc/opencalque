@@ -4,6 +4,11 @@ What changed in each version of AxioDraw. The app shows this list under About, a
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## 1.10.7 — 2026-11-30
+
+### New
+- **The Structure panel can show only what is locked**: a filter above its list offers **All** or **Locked**. **Locked** lists every locked object, by its own lock or its layer's, inside groups too and however deeply, and nothing else until **All** is chosen again. A row shown from inside a group says, when the pointer rests on it, which groups it is in.
+
 ## 1.10.6 — 2026-11-27
 
 ### New

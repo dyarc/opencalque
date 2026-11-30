@@ -782,6 +782,37 @@ test('says in the Structure list when an object is locked by its layer, which pi
   await expect(row('Held').getByTitle('Unlock', { exact: true })).toBeVisible()
 })
 
+test('shows only the locked objects in the Structure list when its filter says so, inside groups too', async ({ page }) => {
+  await startWith(page)
+  await openEditor(page)
+  const rect = (id: string, name: string, order: string, extra: Record<string, unknown> = {}) => ({ id, name, type: 'rect', parent: 'page_1', order, x: 0, y: 0, width: 800, height: 800, ...extra })
+  const plan = drawing(
+    {
+      mine: rect('mine', 'Mine', 'a1'),
+      held: rect('held', 'Held', 'a2', { locked: true }),
+      set: { id: 'set', type: 'group', name: 'Set', parent: 'page_1', order: 'a3' },
+      inside: rect('inside', 'Inside', 'a0', { parent: 'set', locked: true }),
+      faint: rect('faint', 'Faint', 'a4', { layer: 'floor' }),
+    },
+    { layers: { layer_1: { id: 'layer_1', name: 'Layer 1', order: 'a0' }, floor: { id: 'floor', name: 'Floor', order: 'a1', locked: true } } },
+  )
+  await choose(page, () => page.keyboard.press('Control+o'), 'locked-filter.opencalque', plan)
+  await page.locator('.dv-tab', { hasText: 'Structure' }).click()
+  // Topmost first: the one locked by its layer, the group (closed), the one locked, the one left free.
+  await expect(objectRows(page)).toHaveText(['Faint', 'Set', 'Held', 'Mine'])
+  const filter = page.getByRole('combobox', { name: 'Filter the Structure list' })
+  await filter.click()
+  await page.getByRole('option', { name: 'Locked', exact: true }).click()
+  // Only what is locked, the one inside the group too: the group that holds it is not a locked object itself.
+  await expect(objectRows(page)).toHaveText(['Faint', 'Inside', 'Held'])
+  await expect(filter).toContainText('Locked')
+  await expect(objectRows(page).filter({ hasText: 'Mine' })).toHaveCount(0)
+  // All brings the whole drawing back.
+  await filter.click()
+  await page.getByRole('option', { name: 'All', exact: true }).click()
+  await expect(objectRows(page)).toHaveText(['Faint', 'Set', 'Held', 'Mine'])
+})
+
 test('lists the furniture by room in the object library, the adjustable pieces with the rest', async ({ page }) => {
   // The adjustable furniture installed as 1.0.0-rc.3 shipped it, all of it listed as furniture: the copy that ships now replaces it.
   const furniture = JSON.parse(readFileSync('packages/warehouse/extensions/furniture.json', 'utf8'))

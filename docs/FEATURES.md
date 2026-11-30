@@ -2,7 +2,7 @@
 
 What the app does today, the ten big features chosen to do next and where each stands, and the longer backlog. For how things are built, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Last updated: 2026-11-11 (after 1.8.0).
+Last updated: 2026-11-30 (after 1.10.7).
 
 ## 1. What exists today
 
@@ -72,7 +72,7 @@ Last updated: 2026-11-11 (after 1.8.0).
 - **Components**: a reusable definition with instances that all update together, each instance on its own layer (what the component holds is on none); double-click an instance to edit the component, shown alone or, in Preferences › Drawing, with the rest of the drawing faded around it where it is placed, or ungroup it (`Ctrl+Shift+G`) to turn it back into objects of the drawing. A placed component is stretched wider or taller by the sides of its frame on the plan (Shift on a corner keeps its proportions), and a parametric object can be vectorized into a group of its shapes.
 - **Stacking order**: what is drawn over what, pictures included (a plan to trace stays under the floors and walls drawn over it); bring forward or send backward one step or all the way, from the properties panel, the right-click menu, shortcuts, or by dragging rows in the object list (several at once when they are selected).
 - A Components panel listing the components of the drawing, with a search, as a list or as pictures, with how many times each is placed: place one by a click or a drag, rename it, open it to edit it (it fills the view, and leaving it brings the view back), delete it after a question; those placed nowhere are faint and can be deleted at once.
-- A Structure panel listing the objects, with an icon per kind of object, expandable groups, lock and hide per object. Rows are dragged to change the stacking order, onto a group to put objects in it, and out of a group the same way.
+- A Structure panel listing the objects, with an icon per kind of object, expandable groups, lock and hide per object, and a filter that shows every object or only the locked ones, inside groups and however deeply. Rows are dragged to change the stacking order, onto a group to put objects in it, and out of a group the same way (not while the list is filtered).
 - Cut, copy and paste, including between drawings and windows. Pasted from the keyboard, what was copied follows the pointer with its middle under it, and a click puts it down, the view free to pan and zoom meanwhile; Esc gives it up. From the right-click menu a paste lands where the menu was opened, and Paste in place (`Ctrl+Shift+V`) exactly where it was copied. Copy from a point (`CO`) holds the copies by a point picked on them — a corner stays under the pointer — and each click leaves another until Esc.
 
 ### Reusing and extending

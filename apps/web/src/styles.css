@@ -4905,6 +4905,12 @@ select.faint-choice,
   border-color: var(--accent);
 }
 
+.select-lead {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
 .select-value {
   flex: 1;
   min-width: 0;
