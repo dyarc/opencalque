@@ -134,3 +134,38 @@ test('a stylus draws a wall, and the eraser at its other end takes it away', asy
   await eraser(page, [500, 300])
   expect(walls(await saved(page))).toHaveLength(0)
 })
+
+test('a finger draws nothing and selects nothing: what is drawn and chosen is the stylus’s', async ({ page }) => {
+  await startWith(page)
+  await recordSaves(page)
+  await openEditor(page)
+
+  /** A tap of a finger, at a place in the drawing's own corner of the canvas. */
+  const tapFinger = async (at: [number, number]) => {
+    const box = (await canvas(page).boundingBox())!
+    await fingers(page, 'touchStart', [[box.x + at[0], box.y + at[1]]])
+    await fingers(page, 'touchEnd', [])
+    await page.waitForTimeout(150)
+  }
+
+  // Two taps of a finger where a wall would be, with the wall tool in hand: no wall.
+  await command(page, 'w')
+  await tapFinger([300, 300])
+  await tapFinger([700, 300])
+  expect(walls(await saved(page))).toHaveLength(0)
+
+  // The stylus draws one, and a finger put on it selects nothing: Delete takes nothing away.
+  await stylus(page, [300, 300])
+  await stylus(page, [700, 300])
+  await page.keyboard.press('Escape')
+  expect(walls(await saved(page))).toHaveLength(1)
+  await command(page, 'v')
+  await tapFinger([500, 300])
+  await page.keyboard.press('Shift+X')
+  expect(walls(await saved(page))).toHaveLength(1)
+
+  // The stylus put on it selects it, and Delete takes it away.
+  await stylus(page, [500, 300])
+  await page.keyboard.press('Shift+X')
+  expect(walls(await saved(page))).toHaveLength(0)
+})

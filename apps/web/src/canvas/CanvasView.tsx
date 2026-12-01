@@ -331,6 +331,7 @@ export function CanvasView() {
     pinch: null,
     pen: null,
     hold: null,
+    lastTouch: null,
     lastPointer: null,
     lastWorld: { world: { x: 0, y: 0 }, altKey: false, shiftKey: false },
     space: false,
@@ -436,11 +437,15 @@ export function CanvasView() {
     // too: the side of a hand lands before the tip does, and without this it would draw.
     if (e.pointerType === 'pen') c.pen = performance.now()
     else if (e.pointerType === 'touch' && c.pen !== null && performance.now() - c.pen < PALM_MS) return
-    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    if (e.pointerType === 'touch') {
+      c.lastTouch = performance.now()
+      // The drawing is drawn on and selected with a stylus. A finger is left with one thing only,
+      // the menu a right click opens: what rests on the screen while the stylus works must not
+      // draw, select, carry the view or pick a tool. Two fingers are the view, as they always were.
       c.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType })
-      // A second finger means the view, not what the first one was about to do.
       if (c.touches.size === 2) return startPinch(c)
       if (c.touches.size > 2) return
+      return startHold(c, e, at, world)
     }
     // The eraser at the other end of a stylus, which some have, takes away what it is put on.
     if (e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0)) return eraseAt(c, world)
@@ -503,7 +508,9 @@ export function CanvasView() {
    * what it would snap to before its tip is put down.
    */
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.pointerType === 'pen') c.pen = performance.now()
+    // Only a stylus whose tip is on the screen, or has just left it, keeps a hand off it: one held
+    // above the screen, as some are while they are carried, must not make the fingers useless.
+    if (e.pointerType === 'pen' && e.buttons !== 0) c.pen = performance.now()
     const held = c.touches.get(e.pointerId)
     if (held) {
       held.x = e.clientX
@@ -551,6 +558,9 @@ export function CanvasView() {
   }
 
   const onDoubleClick = (e: React.MouseEvent) => {
+    // A browser makes a double click of two taps of a finger too, which a finger does not mean here:
+    // going inside a group, a component or a text is done with the stylus.
+    if (c.lastTouch !== null && performance.now() - c.lastTouch < 600) return
     const s = get()
     const line = c.endedLine
     const drawn = line && s.doc.nodes[line.id]

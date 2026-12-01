@@ -50,6 +50,12 @@ export interface Canvas {
   pen: number | null
   /** A finger resting on the drawing, which opens the menu of a right click when it stays there. */
   hold: { timer: number; at: Vec2; world: Vec2 } | null
+  /**
+   * When a finger last touched the drawing, in milliseconds since 1970. A finger does no more than
+   * open that menu: what the two clicks of a double-click do is the stylus's, and the browser makes
+   * a double tap of a finger too, which is not wanted.
+   */
+  lastTouch: number | null
   lastPointer: PointerAt | null
   /** Where the pointer last was, for finishing a shape from the keyboard. */
   lastWorld: { world: Vec2 } & Keys

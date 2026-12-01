@@ -4,6 +4,11 @@ What changed in each version of AxioDraw. The app shows this list under About, a
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## 1.11.1 — 2026-12-02
+
+### Improved
+- **A stylus draws and selects; a finger does not**: on a screen, what is drawn, chosen, carried and opened is the stylus's alone, so the hand that holds it can rest on the drawing without drawing, selecting or moving anything by accident. A finger does one thing only: held still, it opens the menu of a right click. Two fingers still pinch and move the view, and a double tap of a finger no longer goes inside a group or a text, which the stylus does.
+
 ## 1.11.0 — 2026-12-01
 
 ### New
