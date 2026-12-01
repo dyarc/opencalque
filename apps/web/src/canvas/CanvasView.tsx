@@ -1,7 +1,7 @@
 import { useWindows } from '../windows'
 import { stopBrowsing } from '../actions/instances'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { type NodeOf, type Primitive, arcLengthOfChord, dist, lineOf, openingArc, rootOf, seenArea, shownInElevations, viewsOf, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
+import { type NodeOf, type Primitive, type Vec2, arcLengthOfChord, dist, lineOf, openingArc, rootOf, seenArea, shownInElevations, viewsOf, gridlineBubbles, wallEndState, boundsFrame, buildScene, connectedWalls, frameContains, frameGrips, hitTest, kindOf, modifierKind, modifierParams, newId, placedScene, resizeFrame, rotate, sceneBounds, turnedBox, wallEdgeLines, wallLength, wallMiddle } from '@opencalque/core'
 import { t } from '../i18n'
 import { finishTextEdit, zoomToFit } from '../actions'
 import { commandFor, handleCommandBuffer, onCommand } from '../commands'
@@ -39,6 +39,93 @@ import { wheelMove, type WheelStream } from './wheel'
 function withoutTyped(prims: Primitive[], bubble: number | undefined): Primitive[] {
   let label = -1
   return prims.filter((p) => p.kind !== 'text' || (bubble !== undefined && ++label !== bubble))
+}
+
+/** How long a finger rests on the drawing before it opens the menu a right click opens, and how far it may wander meanwhile, in pixels. */
+const HOLD_MS = 550
+const HOLD_MOVE = 8
+/** How long a stylus keeps the hand that holds it off the screen, after its tip has left it. */
+const PALM_MS = 700
+
+/**
+ * The menu a right click opens, at a place on the screen: what is under it is selected the way that
+ * click selects it. A finger held still opens it too, on a screen that has no right button.
+ */
+function openMenu(c: Canvas, at: Vec2, world: Vec2, clientX: number, clientY: number): void {
+  const s = get()
+  const under = titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)
+  // Anywhere in the box around the selection is a click on the selection, not beside it. Rooms have none: their floor is not clickable.
+  const bounds = roomsOnly(s.doc, s.selection) ? null : sceneBounds(c.scene.filter((item) => s.selection.includes(item.id)))
+  const box = bounds && (c.ownBox ?? boundsFrame(bounds))
+  const onSelection = !under && box !== null && frameContains(box, world, 6 / s.view.zoom)
+  if (!onSelection && (under ? !s.selection.includes(under.id) : s.selection.length > 0)) select(under ? [under.id] : [])
+  useStore.setState({ contextMenu: { x: clientX, y: clientY }, menuPoint: world })
+}
+
+/** Where two fingers on the drawing are, their middle and how far apart they are, on the screen. */
+function fingersOf(c: Canvas): { middle: Vec2; size: number } | null {
+  const [a, b] = [...c.touches.values()]
+  if (!a || !b) return null
+  return { middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, size: Math.hypot(a.x - b.x, a.y - b.y) || 1 }
+}
+
+/**
+ * Two fingers on the drawing pinch it: the view zooms about their middle and follows it, and what
+ * the first finger had begun to draw is let go. This is what a screen without a wheel does that a
+ * mouse does with its wheel and a trackpad with two fingers (`wheel.ts`).
+ */
+function startPinch(c: Canvas): void {
+  cancelHold(c)
+  const fingers = fingersOf(c)
+  if (!fingers) return
+  reset(c)
+  c.pinch = { view: get().view, middle: fingers.middle, size: fingers.size }
+}
+
+/** Follows the fingers of a pinch. Worked out from the view it began with, so that nothing drifts. */
+function movePinch(c: Canvas): boolean {
+  const pinch = c.pinch
+  const fingers = pinch && fingersOf(c)
+  if (!pinch || !fingers) return false
+  const zoomed = zoomedAbout(pinch.view, local(c, { clientX: pinch.middle.x, clientY: pinch.middle.y }), fingers.size / pinch.size)
+  useStore.setState({ view: { ...zoomed, x: zoomed.x + fingers.middle.x - pinch.middle.x, y: zoomed.y + fingers.middle.y - pinch.middle.y } })
+  return true
+}
+
+/** Stops a hold that has not opened its menu yet. */
+function cancelHold(c: Canvas): void {
+  if (!c.hold) return
+  clearTimeout(c.hold.timer)
+  c.hold = null
+}
+
+/**
+ * A finger resting on the drawing opens the menu of a right click, which a screen has no button
+ * for. Only with the select tool, whose menu is about what is under the pointer: held in the middle
+ * of drawing a wall there is nothing to offer, and the hold is not wanted.
+ */
+function startHold(c: Canvas, e: { pointerType: string; clientX: number; clientY: number }, at: Vec2, world: Vec2): void {
+  cancelHold(c)
+  if (e.pointerType !== 'touch') return
+  c.hold = {
+    timer: window.setTimeout(() => {
+      c.hold = null
+      if (c.pinch || get().tool !== 'select') return
+      // The press that began the hold is given up, with whatever it had started.
+      reset(c)
+      openMenu(c, at, world, e.clientX, e.clientY)
+    }, HOLD_MS),
+    at: { x: e.clientX, y: e.clientY },
+    world,
+  }
+}
+
+/** The eraser at the other end of a stylus takes away what it is put on, as Delete would. */
+function eraseAt(c: Canvas, world: Vec2): void {
+  const s = get()
+  const hit = hitTest(c.scene, world, 6 / s.view.zoom)
+  if (!hit || lockedAmong(s.doc, [hit.id])) return
+  apply([{ op: 'remove_node', id: hit.id }])
 }
 
 export function CanvasView() {
@@ -240,6 +327,10 @@ export function CanvasView() {
   runtime.current ??= {
     gesture: { kind: 'idle' },
     pan: null,
+    touches: new Map(),
+    pinch: null,
+    pen: null,
+    hold: null,
     lastPointer: null,
     lastWorld: { world: { x: 0, y: 0 }, altKey: false, shiftKey: false },
     space: false,
@@ -341,6 +432,18 @@ export function CanvasView() {
     const s = get()
     const at = local(c, e)
     const world = toWorld(at, s.view)
+    // A stylus keeps the hand that holds it off the screen, for a moment after its tip has left it
+    // too: the side of a hand lands before the tip does, and without this it would draw.
+    if (e.pointerType === 'pen') c.pen = performance.now()
+    else if (e.pointerType === 'touch' && c.pen !== null && performance.now() - c.pen < PALM_MS) return
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      c.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType })
+      // A second finger means the view, not what the first one was about to do.
+      if (c.touches.size === 2) return startPinch(c)
+      if (c.touches.size > 2) return
+    }
+    // The eraser at the other end of a stylus, which some have, takes away what it is put on.
+    if (e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0)) return eraseAt(c, world)
     e.currentTarget.setPointerCapture(e.pointerId)
     if (e.button === 1 || (e.button === 0 && (s.tool === 'hand' || c.space))) {
       if (c.space && c.spaceTap) c.spaceTap.used = true
@@ -350,19 +453,14 @@ export function CanvasView() {
     if (e.button === 2) {
       // While drawing, the right button stops; otherwise it opens the menu for what is under it.
       if (s.tool !== 'select' || c.gesture.kind !== 'idle') return reset(c)
-      const under = titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)
-      // Anywhere in the box around the selection is a click on the selection, not beside it. Rooms have none: their floor is not clickable.
-      const bounds = roomsOnly(s.doc, s.selection) ? null : sceneBounds(c.scene.filter((item) => s.selection.includes(item.id)))
-      const box = bounds && (c.ownBox ?? boundsFrame(bounds))
-      const onSelection = !under && box !== null && frameContains(box, world, 6 / s.view.zoom)
-      if (!onSelection && (under ? !s.selection.includes(under.id) : s.selection.length > 0)) select(under ? [under.id] : [])
-      useStore.setState({ contextMenu: { x: e.clientX, y: e.clientY }, menuPoint: world })
+      openMenu(c, at, world, e.clientX, e.clientY)
       return
     }
     if (e.button !== 0) return
     // A click while a text is being typed ends the typing and does nothing else.
     if (s.editingText) return finishTextEdit()
     ;(PRESSES[s.tool] ?? DRAW_PRESS)(c, e, at, world)
+    startHold(c, e, at, world)
   }
 
   /** Everything that follows the pointer. Also called without it having moved, to redraw after a size is typed. */
@@ -399,7 +497,31 @@ export function CanvasView() {
     })
   }
 
+  /**
+   * The pointer on its way: a pinch moves the view at once, and everything else follows the pointer
+   * as it always did. A stylus hovering over the screen is the pointer too, which is how it shows
+   * what it would snap to before its tip is put down.
+   */
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'pen') c.pen = performance.now()
+    const held = c.touches.get(e.pointerId)
+    if (held) {
+      held.x = e.clientX
+      held.y = e.clientY
+    }
+    // A finger that has moved on was not resting, so it is not waiting to open a menu.
+    if (c.hold && Math.hypot(e.clientX - c.hold.at.x, e.clientY - c.hold.at.y) > HOLD_MOVE) cancelHold(c)
+    if (c.pinch && movePinch(c)) return
+    // Dragging the eraser of a stylus takes away what it passes over, one thing after another.
+    if (e.pointerType === 'pen' && (e.buttons & 32) !== 0) return eraseAt(c, toWorld(local(c, e), get().view))
+    queueMove(e)
+  }
+
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    c.touches.delete(e.pointerId)
+    cancelHold(c)
+    if (c.touches.size < 2) c.pinch = null
+    if (e.pointerType === 'pen') c.pen = performance.now()
     if (c.pan) {
       c.pan = null
       return
@@ -417,6 +539,15 @@ export function CanvasView() {
     }
     const g = c.gesture
     ;(RELEASES[g.kind] as Release<Gesture['kind']> | undefined)?.(c, g, e, at, world)
+  }
+
+  /** The system has taken the touch away (a swipe from the edge of the screen, a call): it is let go. */
+  const onPointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    c.touches.delete(e.pointerId)
+    cancelHold(c)
+    if (c.touches.size < 2) c.pinch = null
+    if (c.pan) c.pan = null
+    if (c.touches.size === 0) reset(c)
   }
 
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -563,8 +694,9 @@ export function CanvasView() {
       // A press that has just opened words to type in place (a text, a note) leaves the focus in
       // them: the browser would otherwise move it as the mouse goes down, after the box took it.
       onMouseDown={(e) => e.button === 0 && get().editingText && e.preventDefault()}
-      onPointerMove={queueMove}
+      onPointerMove={onPointerMove}
       onPointerUp={(e) => (onPointerUp(e), syncStep(c))}
+      onPointerCancel={onPointerCancel}
       onPointerLeave={() => {
         // A face or a thing pointed at is no longer once the pointer has gone, to the panels or elsewhere.
         setOverlay((o) => (o.hovered ? { ...o, hovered: undefined } : o))

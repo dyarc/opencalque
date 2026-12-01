@@ -615,11 +615,24 @@ function markDrags(): () => void {
   }
 }
 
+/** Below these widths, in pixels, a first layout leaves the drawing the room the panels would take. */
+const ONE_PANEL = 1100
+const DRAWING_ONLY = 700
+
 function arrange(api: DockviewApi): void {
   api.clear()
   api.addPanel({ id: CANVAS, component: CANVAS, title: '' })
   const add = (id: PanelId, position: { referencePanel: string; direction: 'left' | 'right' | 'below' | 'within' }, initialWidth?: number) =>
     api.addPanel({ id, component: id, title: title(id), position, initialWidth })
+  // On a screen too narrow for a column of panels on each side, a first layout keeps only what is
+  // most often wanted beside the drawing, and on a narrow one nothing at all: the panels are opened
+  // from the View menu where they are wanted, instead of taking the drawing's room the whole time.
+  if (window.innerWidth < ONE_PANEL) {
+    if (window.innerWidth >= DRAWING_ONLY) add('properties', { referencePanel: CANVAS, direction: 'right' }, 250)
+    pinCanvas(api)
+    fitHeaders(api)
+    return
+  }
   // Wide enough for Layers, Pages and Components side by side in every language (Japanese is the
   // widest), with room for fonts drawn wider than on Windows, as on Linux.
   add('layers', { referencePanel: CANVAS, direction: 'left' }, 300)

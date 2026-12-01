@@ -4,6 +4,18 @@ What changed in each version of AxioDraw. The app shows this list under About, a
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## 1.11.0 — 2026-12-01
+
+### New
+- **AxioDraw on a phone or a tablet**: opened once in Chrome it is offered as an app — its own icon, its own window, no address bar — and after that it opens and draws with no network, from the copy the browser keeps of it (a new version comes with the next start). Everything it needs is kept: the editor, the object library, the PDF fonts. Android: **Menu ⋮ → Add to Home screen / Install app**.
+- **Two fingers pinch the drawing**: they zoom it about their middle and follow it, as a trackpad's pinch does on a computer; moved together they move the view, and what the first finger had begun to draw is let go. A screen has no wheel, and until now it had no way to move or zoom the drawing at all.
+- **The menu of a right click without a right button**: a finger held still on the drawing opens it, with what is under it selected, as the right button does.
+- **A stylus is a pointer of its own**: its tip is precise and hovering it shows what it would snap to before it touches; the side of the hand that holds it is left out of the drawing, before the tip lands and for a moment after it; and the eraser at its other end takes away what it is put on.
+- **An interface a finger can hit**: on a touch screen the menu bar, the toolbar and the rows of the panels are larger, a double tap no longer zooms the page, and dragging the drawing past its edge no longer reloads it. The bar of the system takes the colour of the interface, light or dark.
+
+### Improved
+- **A first layout on a small screen leaves the drawing its room**: a screen narrower than 1100 px opens with Properties beside the drawing and one narrower than 700 px with the drawing alone, the other panels being opened from the View menu. A layout already arranged is used as it is.
+
 ## 1.10.7 — 2026-11-30
 
 ### New

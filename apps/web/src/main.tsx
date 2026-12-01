@@ -8,6 +8,7 @@ import { setLanguage } from './i18n'
 import { platform } from './platform'
 import { keepKeysIn, usePrefs } from './prefs'
 import { loadExtensions, registry, useExtensions } from './extensions'
+import { startOffline } from './offline'
 import { loadDocument } from './store'
 import { startTheme } from './theme'
 import { startAgentBridge } from './ai/bridge'
@@ -19,6 +20,7 @@ import './styles.css'
 loadExtensions()
 setLanguage(usePrefs.getState().language, registry.translations)
 startTheme()
+startOffline()
 startUpdates()
 startAgentBridge()
 if (platform.secrets) void keepKeysIn(platform.secrets)

@@ -21,6 +21,10 @@ function update(): void {
   const chosen = theme === 'system' ? (system?.matches ? 'dark' : 'light') : theme
   const dark = DARK_THEMES.has(chosen)
   document.documentElement.dataset.theme = chosen
+  // A phone or tablet that keeps the page in its own window paints the bar of the system in this:
+  // kept on the colour of the interface, it does not tell the theme apart from the address bar.
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (bar) bar.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || bar.content
   const state = useTheme.getState()
   // The host is told the first time too: a window left to the system's dark setting under a light
   // interface draws its buttons for the wrong one.

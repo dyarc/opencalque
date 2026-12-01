@@ -5019,3 +5019,76 @@ select.faint-choice,
 .icon-button.on {
   color: var(--text);
 }
+
+/* ---- A screen, a finger, a stylus ---- */
+
+/* The page is the whole app on a phone or a tablet: it does not bounce when the drawing is dragged
+   past its edge, and a double tap zooms the drawing rather than the interface (the canvas pinches
+   itself, and says `touch-action: none`). */
+body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+/* What the system cuts into the screen (the bar of gestures, a camera) is kept out of the interface,
+   while the drawing still fills what is left. Everywhere else these insets are nothing. */
+.app {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+}
+
+/* A finger is not a mouse: what is pressed is larger, so that it can be hit without aiming. Only
+   where the system says the pointer is a finger or a stylus does this apply: with a mouse the
+   interface is as it was designed. */
+@media (pointer: coarse) {
+  .menubar {
+    height: 46px;
+  }
+
+  .menubar-brand,
+  .menubar-item {
+    height: 36px;
+    padding: 0 12px;
+  }
+
+  .icon-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .toolbar {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .toolbar .icon-button {
+    width: 42px;
+    height: 42px;
+  }
+
+  .row {
+    height: 34px;
+  }
+}
+
+/* A stage too narrow for every tool of its bar scrolls the bar sideways rather than cutting it off:
+   a phone has about ten tools' room, and the bar has more. */
+@container stage (max-width: 760px) {
+  .toolbar {
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .toolbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A narrow stage has no room beside the tool bar: what the corner says of the pointer goes above it,
+   where the bar cannot lie over it. */
+@container stage (max-width: 900px) {
+  .status {
+    bottom: 78px;
+  }
+}

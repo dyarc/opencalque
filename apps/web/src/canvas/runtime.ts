@@ -38,6 +38,18 @@ export interface Canvas {
   gesture: Gesture
   /** A view being dragged, tracked apart from the gesture so that panning can interrupt a drawing without losing it. */
   pan: { at: Vec2; view: View } | null
+  /**
+   * The pointers resting on the drawing now, by id, where they are on the screen (`clientX`,
+   * `clientY`). Two fingers on a screen pinch the view, which takes the place of a gesture; a
+   * stylus keeps the hand that holds it off the screen for a moment after (`pen`).
+   */
+  touches: Map<number, { x: number; y: number; type: string }>
+  /** The pinch under way: the view it began with, and the two fingers' middle and distance then. */
+  pinch: { view: View; middle: Vec2; size: number } | null
+  /** When a stylus last touched or hovered the screen, in milliseconds since 1970. */
+  pen: number | null
+  /** A finger resting on the drawing, which opens the menu of a right click when it stays there. */
+  hold: { timer: number; at: Vec2; world: Vec2 } | null
   lastPointer: PointerAt | null
   /** Where the pointer last was, for finishing a shape from the keyboard. */
   lastWorld: { world: Vec2 } & Keys

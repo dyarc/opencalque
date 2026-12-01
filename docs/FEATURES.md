@@ -203,7 +203,7 @@ Not ranked within an area.
 - Tracing an imported plan into walls with a review step; checking a plan against rules (door widths, room sizes).
 
 **Application**
-- ~~Dark theme~~ (done), and the CreaBIM palettes: Graphite, Paper, Blueprint, Sage, Solarized, Ink (high contrast); touch and pen input; more contrast work.
+- ~~Dark theme~~ (done), and the CreaBIM palettes: Graphite, Paper, Blueprint, Sage, Solarized, Ink (high contrast); ~~touch and pen input~~ (done: two fingers pinch and move the view, a held finger opens the right-click menu, a stylus is a pointer of its own with its hand left out and its eraser; pressure is not used yet); more contrast work.
 - ~~Crash recovery~~ (done); version history.
 - ~~Automatic updates~~ (done on Windows and Linux; macOS, unsigned, is told of a new version and offered its page); ~~file association for `.opencalque`~~ (done, macOS included).
 - Performance on drawings with tens of thousands of objects (caching per object, then GPU rendering).
